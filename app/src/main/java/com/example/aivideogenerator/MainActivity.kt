@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -34,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,7 +50,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
+            MaterialTheme(
+                colorScheme = androidx.compose.material3.lightColorScheme(
+                    primary = Color(0xFF5558E8),
+                    onPrimary = Color.White,
+                    primaryContainer = Color(0xFFE7E8FF),
+                    onPrimaryContainer = Color(0xFF1E206B),
+                    secondary = Color(0xFF168B8B),
+                    background = Color(0xFFF7F7FC),
+                    surface = Color.White,
+                    surfaceVariant = Color(0xFFF0F0F7),
+                )
+            ) {
                 AiAppScreen()
             }
         }
@@ -59,11 +74,15 @@ private fun AiAppScreen() {
     var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
                     Text(if (selectedTab == 0) "AI Video Generator" else "ChatGPT")
-                }
+                },
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         }
     ) { padding ->
@@ -107,31 +126,65 @@ private fun VideoGeneratorContent(viewModel: VideoViewModel = viewModel()) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    "Turn an idea into a video",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    "Describe a scene. Choose a format. Let AI bring it to life.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+
         OutlinedTextField(
             value = prompt,
             onValueChange = { prompt = it },
             modifier = Modifier.fillMaxWidth(),
-            minLines = 4,
+            minLines = 5,
             label = { Text("Describe your video") },
             placeholder = { Text("A cinematic drone shot over a futuristic city at sunrise") },
-            enabled = !state.isGenerating
+            enabled = !state.isGenerating,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
         )
 
-        Text("Aspect ratio", style = MaterialTheme.typography.titleMedium)
-        listOf("16:9", "9:16", "1:1").forEach { ratio ->
-            FilterChip(
-                selected = aspectRatio == ratio,
-                onClick = { if (!state.isGenerating) aspectRatio = ratio },
-                label = { Text(ratio) }
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Video format", style = MaterialTheme.typography.titleMedium)
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("16:9", "9:16", "1:1").forEach { ratio ->
+                    FilterChip(
+                        selected = aspectRatio == ratio,
+                        onClick = { if (!state.isGenerating) aspectRatio = ratio },
+                        label = { Text(ratio) }
+                    )
+                }
+            }
         }
 
         Button(
             onClick = { viewModel.generate(prompt, aspectRatio) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = prompt.trim().length >= 3 && !state.isGenerating
+            enabled = prompt.trim().length >= 3 && !state.isGenerating,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
         ) {
-            Text(if (state.isGenerating) "Generating..." else "Generate video")
+            Text(
+                if (state.isGenerating) "Creating your video..." else "Generate video",
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
         }
 
         state.message?.let {

@@ -14,16 +14,16 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
-@JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = false)
 data class GenerateRequest(
     val prompt: String,
     @Json(name = "aspect_ratio") val aspectRatio: String,
 )
 
-@JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = false)
 data class GenerateResponse(val id: String)
 
-@JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = false)
 data class JobResponse(
     val id: String,
     val status: String,
@@ -31,18 +31,18 @@ data class JobResponse(
     val error: String?,
 )
 
-@JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = false)
 data class ChatMessage(
     val role: String,
     val content: String,
 )
 
-@JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = false)
 data class ChatRequest(
     val messages: List<ChatMessage>,
 )
 
-@JsonClass(generateAdapter = true)
+@JsonClass(generateAdapter = false)
 data class ChatResponse(
     val reply: String,
 )
