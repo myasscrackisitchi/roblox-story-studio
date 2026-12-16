@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 
 REPLICATE_API_TOKEN = os.getenv("REPLICATE_API_TOKEN")
 REPLICATE_MODEL = os.getenv("REPLICATE_MODEL", "minimax/video-01")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 app = FastAPI(title="AI Video Generator API", version="1.0.0")
 app.add_middleware(
@@ -34,6 +36,19 @@ class JobResponse(BaseModel):
     error: str | None = None
 
 
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+
+
+class ChatResponse(BaseModel):
+    reply: str
+
+
 def replicate_headers() -> dict[str, str]:
     if not REPLICATE_API_TOKEN:
         raise HTTPException(
@@ -46,9 +61,59 @@ def replicate_headers() -> dict[str, str]:
     }
 
 
+def openai_headers() -> dict[str, str]:
+    if not OPENAI_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="OPENAI_API_KEY is not configured on the server.",
+        )
+    return {
+        "Authorization": f"Bearer {OPENAI_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+
 @app.get("/api/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest) -> ChatResponse:
+    if request.messages[-1].role != "user":
+        raise HTTPException(status_code=422, detail="The last chat message must be from the user.")
+
+    async with httpx.AsyncClient(timeout=60) as client:
+        response = await client.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers=openai_headers(),
+            json={
+                "model": OPENAI_MODEL,
+                "messages": [message.model_dump() for message in request.messages],
+                "max_tokens": 800,
+            },
+        )
+
+    if response.status_code >= 400:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Chat provider error: {response.text[:500]}",
+        )
+
+    try:
+        reply = response.json()["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail="Chat provider returned an invalid response.",
+        ) from error
+
+    if not isinstance(reply, str) or not reply.strip():
+        raise HTTPException(
+            status_code=502,
+            detail="Chat provider returned an empty response.",
+        )
+    return ChatResponse(reply=reply)
 
 
 @app.post("/api/generate", response_model=GenerateResponse)

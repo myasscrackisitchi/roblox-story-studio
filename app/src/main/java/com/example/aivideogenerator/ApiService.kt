@@ -31,12 +31,31 @@ data class JobResponse(
     val error: String?,
 )
 
+@JsonClass(generateAdapter = true)
+data class ChatMessage(
+    val role: String,
+    val content: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class ChatRequest(
+    val messages: List<ChatMessage>,
+)
+
+@JsonClass(generateAdapter = true)
+data class ChatResponse(
+    val reply: String,
+)
+
 interface VideoApi {
     @POST("api/generate")
     suspend fun generate(@Body request: GenerateRequest): GenerateResponse
 
     @GET("api/jobs/{jobId}")
     suspend fun getJob(@Path("jobId") jobId: String): JobResponse
+
+    @POST("api/chat")
+    suspend fun chat(@Body request: ChatRequest): ChatResponse
 }
 
 object ApiClient {

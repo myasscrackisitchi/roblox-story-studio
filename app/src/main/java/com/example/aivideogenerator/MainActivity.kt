@@ -20,6 +20,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +47,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                VideoGeneratorScreen()
+                AiAppScreen()
             }
         }
     }
@@ -53,76 +55,108 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoGeneratorScreen(viewModel: VideoViewModel = viewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    var prompt by remember { mutableStateOf("") }
-    var aspectRatio by remember { mutableStateOf("16:9") }
-    val context = LocalContext.current
+private fun AiAppScreen() {
+    var selectedTab by remember { mutableStateOf(0) }
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("AI Video Generator") })
+            TopAppBar(
+                title = {
+                    Text(if (selectedTab == 0) "AI Video Generator" else "ChatGPT")
+                }
+            )
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            OutlinedTextField(
-                value = prompt,
-                onValueChange = { prompt = it },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 4,
-                label = { Text("Describe your video") },
-                placeholder = { Text("A cinematic drone shot over a futuristic city at sunrise") },
-                enabled = !state.isGenerating
+            TabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Video") },
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Chat") },
+                )
+            }
+            if (selectedTab == 0) {
+                VideoGeneratorContent()
+            } else {
+                ChatScreen()
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoGeneratorContent(viewModel: VideoViewModel = viewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var prompt by remember { mutableStateOf("") }
+    var aspectRatio by remember { mutableStateOf("16:9") }
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        OutlinedTextField(
+            value = prompt,
+            onValueChange = { prompt = it },
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 4,
+            label = { Text("Describe your video") },
+            placeholder = { Text("A cinematic drone shot over a futuristic city at sunrise") },
+            enabled = !state.isGenerating
+        )
+
+        Text("Aspect ratio", style = MaterialTheme.typography.titleMedium)
+        listOf("16:9", "9:16", "1:1").forEach { ratio ->
+            FilterChip(
+                selected = aspectRatio == ratio,
+                onClick = { if (!state.isGenerating) aspectRatio = ratio },
+                label = { Text(ratio) }
             )
+        }
 
-            Text("Aspect ratio", style = MaterialTheme.typography.titleMedium)
-            listOf("16:9", "9:16", "1:1").forEach { ratio ->
-                FilterChip(
-                    selected = aspectRatio == ratio,
-                    onClick = { if (!state.isGenerating) aspectRatio = ratio },
-                    label = { Text(ratio) }
-                )
-            }
+        Button(
+            onClick = { viewModel.generate(prompt, aspectRatio) },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = prompt.trim().length >= 3 && !state.isGenerating
+        ) {
+            Text(if (state.isGenerating) "Generating..." else "Generate video")
+        }
 
+        state.message?.let {
+            Text(
+                text = it,
+                color = if (state.hasError) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        if (state.isGenerating) {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(8.dp)
+            )
+        }
+
+        state.videoUrl?.let { url ->
+            VideoPlayer(url)
             Button(
-                onClick = { viewModel.generate(prompt, aspectRatio) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = prompt.trim().length >= 3 && !state.isGenerating
+                onClick = { downloadVideo(context, url) },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (state.isGenerating) "Generating..." else "Generate video")
-            }
-
-            state.message?.let {
-                Text(
-                    text = it,
-                    color = if (state.hasError) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            if (state.isGenerating) {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(8.dp)
-                )
-            }
-
-            state.videoUrl?.let { url ->
-                VideoPlayer(url)
-                Button(
-                    onClick = { downloadVideo(context, url) },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Download video")
-                }
+                Text("Download video")
             }
         }
     }
